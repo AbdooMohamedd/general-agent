@@ -60,7 +60,7 @@ pytest/ruff config), `.gitignore`, `README.md`, this report, and the full packag
 a Docker `python:3.12-slim` base image with the source mounted (matches Docker-first design).
 **Updates to plan:** none.
 
-## Phase 1 — Config & ports  (pending commit)
+## Phase 1 — Config & ports  (committed c08026b)
 **Done:** `config.py` — a typed `pydantic-settings` `Settings` object (single source of truth
 for model provider/keys, sandbox backend, services, ports) with helpers `api_key_for()` and
 `allowlist_hosts()`. `ports.py` — `is_port_free()` / `find_free_port()` for adaptive port
@@ -70,4 +70,16 @@ selection (plus a tiny CLI entrypoint `run.sh` will call). Documented `.env.exam
 `python:3.12-slim` container with `pydantic-settings`+`pytest`.
 **Issues & fixes:** `pytest-asyncio` not present in the minimal test env emits a harmless
 "Unknown config option: asyncio_mode" warning; resolved later when the full image is built.
+**Updates to plan:** none.
+
+## Phase 2 — Model factory  (pending commit)
+**Done:** `models.py` — `build_model(settings, provider?, model_name?)` returns a LangChain
+chat model for the configured provider; provider SDKs imported lazily via `_load_chat_class`.
+Providers: groq (default `openai/gpt-oss-120b`), openrouter (sets OpenAI-compatible
+`base_url`), openai, deepseek, ollama (no key). Validates the key exists
+(`MissingApiKeyError`) and supports a `build_fallback_model()` for the optional fallback
+provider.
+**Tests:** `tests/test_models.py` (8) — patches `_load_chat_class` with a fake to assert the
+right class + kwargs per provider, missing-key error, and fallback wiring → **8 passed**.
+**Issues & fixes:** none. (Lazy imports mean tests don't need the real provider SDKs.)
 **Updates to plan:** none.
