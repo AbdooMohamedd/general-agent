@@ -59,3 +59,15 @@ pytest/ruff config), `.gitignore`, `README.md`, this report, and the full packag
 **Issues & fixes:** Host has no Python interpreter → decided to run the test suite inside
 a Docker `python:3.12-slim` base image with the source mounted (matches Docker-first design).
 **Updates to plan:** none.
+
+## Phase 1 — Config & ports  (pending commit)
+**Done:** `config.py` — a typed `pydantic-settings` `Settings` object (single source of truth
+for model provider/keys, sandbox backend, services, ports) with helpers `api_key_for()` and
+`allowlist_hosts()`. `ports.py` — `is_port_free()` / `find_free_port()` for adaptive port
+selection (plus a tiny CLI entrypoint `run.sh` will call). Documented `.env.example`. Added
+`.gitattributes` to keep `run.sh` LF-safe across Windows.
+**Tests:** `tests/test_ports.py` (5) + `tests/test_config.py` (5) → **10 passed** in a
+`python:3.12-slim` container with `pydantic-settings`+`pytest`.
+**Issues & fixes:** `pytest-asyncio` not present in the minimal test env emits a harmless
+"Unknown config option: asyncio_mode" warning; resolved later when the full image is built.
+**Updates to plan:** none.

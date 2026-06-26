@@ -1,0 +1,5 @@
+# Normalize line endings; keep shell scripts LF so they run in Docker/bash.
+* text=auto
+*.sh text eol=lf
+run.sh text eol=lf
+*.py text eol=lf
