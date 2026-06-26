@@ -191,3 +191,22 @@ key needed) → returns 0 and prints the final answer; missing-key path → 2. A
 config message (confirms end-to-end wiring; only live inference needs a key). **6 passed.**
 **Issues & fixes:** none.
 **Updates to plan:** none.
+
+## Phase 10 — Docker Compose + one-command run.sh + port probing  (pending commit)
+**Done:** `docker-compose.yml` (SearXNG service + interactive agent service; agent reaches
+SearXNG over the internal network so the host port is purely cosmetic; mounts workspace +
+docker socket). `run.sh` — the single command: checks Docker, seeds `.env`, warns on missing
+key, finds a free host port via bash `/dev/tcp`, builds both images, starts SearXNG, and runs
+the agent CLI. `Makefile` (`run`/`build`/`test`/`test-smoke`/`down`/`clean`).
+**Tests/validation:** `bash -n run.sh` OK; port-finder picked 8082 when 8080/8081 busy;
+`docker compose config` valid; **full one-command wiring executed end-to-end** — agent
+container built, loaded `.env`, joined the SearXNG network, mounted the socket, and reached the
+clean exit-2 config path. Unit suite **70 passed** (5 smoke deselected).
+**Issues & fixes:** (1) **Docker layer caching** — a source edit was invalidating the
+`pip install`/Chromium layers, forcing a ~8-min rebuild every time. Reordered `agent.Dockerfile`
+to install deps + Chromium from project metadata + a stub package *before* copying app code;
+code-change rebuild dropped from ~8 min to **1.5 s**. (2) **Empty `.env` values** — copying
+`.env.example` verbatim left `FALLBACK_PROVIDER=` (empty string), which failed the optional
+`Literal` field and crashed startup. Added a `field_validator(mode="before")` that maps blank
+strings to `None`, with a regression test. After the fix the default `.env` runs cleanly.
+**Updates to plan:** none.

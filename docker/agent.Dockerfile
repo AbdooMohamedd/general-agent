@@ -1,9 +1,14 @@
 # Agent application image: Python + deps + headless Chromium (Crawl4AI) + Docker CLI.
+#
+# Layer order is deliberate: heavy dependency + Chromium layers are built BEFORE
+# the application code is copied, so editing the source only rebuilds the last
+# cheap layer (no multi-minute Chromium re-download on every code change).
 FROM python:3.12-slim AS base
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PIP_NO_CACHE_DIR=1
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONPATH=/app/src
 
 WORKDIR /app
 
@@ -11,15 +16,19 @@ WORKDIR /app
 # mounted docker socket — we do NOT run a daemon in here).
 COPY --from=docker:cli /usr/local/bin/docker /usr/local/bin/docker
 
-# Install Python dependencies first (better layer caching).
+# 1) Install dependencies using only the project metadata + a stub package.
+#    This layer is cached until pyproject.toml changes.
 COPY pyproject.toml README.md ./
-COPY src ./src
+COPY src/agent/__init__.py ./src/agent/__init__.py
 RUN pip install .
 
-# Install the headless Chromium that Crawl4AI drives (+ its OS libraries).
+# 2) Install the headless Chromium that Crawl4AI drives (+ OS libraries).
+#    Cached until the line above changes.
 RUN python -m playwright install --with-deps chromium
 
-# Skill folder + workspace are mounted at runtime; create mount points.
+# 3) Copy the real application code last (cheap, frequently-changing layer).
+#    PYTHONPATH=/app/src makes this source authoritative over the stub install.
+COPY src ./src
 RUN mkdir -p /app/workspace
 
 ENTRYPOINT ["python", "-m", "agent.main"]

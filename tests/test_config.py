@@ -29,6 +29,15 @@ def test_allowlist_empty_means_no_restriction():
     assert s.allowlist_hosts() == []
 
 
+def test_blank_fallback_is_treated_as_unset(monkeypatch):
+    # Mirrors copying .env.example verbatim (FALLBACK_PROVIDER=).
+    monkeypatch.setenv("FALLBACK_PROVIDER", "")
+    monkeypatch.setenv("FALLBACK_MODEL", "")
+    s = Settings(_env_file=None)
+    assert s.fallback_provider is None
+    assert s.fallback_model is None
+
+
 def test_env_overrides(monkeypatch):
     monkeypatch.setenv("MODEL_PROVIDER", "openrouter")
     monkeypatch.setenv("MODEL_NAME", "openai/gpt-oss-20b")

@@ -1,0 +1,34 @@
+# One stack: SearXNG (search service) + the agent CLI.
+# The agent reaches SearXNG over the internal network (http://searxng:8080),
+# so the published host port is only for your convenience and can be anything.
+services:
+  searxng:
+    image: searxng/searxng:latest
+    container_name: ga-searxng
+    # Host port is adaptive: run.sh sets SEARXNG_PORT to a free port.
+    ports:
+      - "${SEARXNG_PORT:-8080}:8080"
+    volumes:
+      - ./docker/searxng:/etc/searxng
+    restart: unless-stopped
+
+  agent:
+    build:
+      context: .
+      dockerfile: docker/agent.Dockerfile
+    image: general-agent:latest
+    env_file: .env
+    environment:
+      # Always talk to SearXNG over the compose network, regardless of host port.
+      SEARXNG_URL: "http://searxng:8080"
+      SANDBOX_IMAGE: "${SANDBOX_IMAGE:-general-agent-sandbox:latest}"
+    volumes:
+      # Persist the agent's workspace (notes, files it writes).
+      - ./workspace:/app/workspace
+      # Local-docker sandbox spawns sibling containers via the host daemon.
+      - /var/run/docker.sock:/var/run/docker.sock
+    # Interactive terminal for the CLI.
+    stdin_open: true
+    tty: true
+    depends_on:
+      - searxng

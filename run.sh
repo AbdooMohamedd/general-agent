@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# One command to run the agent: prepares .env, picks a free port, builds the
+# images, starts SearXNG, and runs the agent CLI in your terminal.
+#
+#   ./run.sh "your task here"
+#   ./run.sh               # then type the task at the prompt
+set -euo pipefail
+
+cd "$(dirname "$0")"
+
+info()  { printf '\033[0;36m%s\033[0m\n' "$*"; }
+warn()  { printf '\033[0;33m%s\033[0m\n' "$*"; }
+error() { printf '\033[0;31m%s\033[0m\n' "$*" >&2; }
+
+# --- 1. Docker present? ------------------------------------------------------
+if ! docker info >/dev/null 2>&1; then
+  error "Docker is not running. Start Docker and try again."
+  exit 1
+fi
+
+# --- 2. Ensure .env exists ---------------------------------------------------
+if [ ! -f .env ]; then
+  cp .env.example .env
+  warn "Created .env from .env.example — add a model API key (e.g. GROQ_API_KEY)."
+fi
+
+# Load .env (export all assignments) for use in this script.
+set -a; . ./.env 2>/dev/null || true; set +a
+
+# --- 3. Warn if no model key is configured -----------------------------------
+provider="${MODEL_PROVIDER:-groq}"
+if [ "$provider" != "ollama" ]; then
+  if [ -z "${GROQ_API_KEY:-}${OPENROUTER_API_KEY:-}${OPENAI_API_KEY:-}${DEEPSEEK_API_KEY:-}" ]; then
+    warn "No model API key set in .env. The agent will not be able to run an LLM."
+    warn "Get a free Groq key at https://console.groq.com/ and set GROQ_API_KEY in .env."
+  fi
+fi
+
+# --- 4. Pick a free host port for SearXNG ------------------------------------
+# Uses bash /dev/tcp to detect a listening port (works without extra tools).
+port_in_use() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null && { exec 3>&-; return 0; } || return 1; }
+find_free_port() {
+  local p="$1"
+  while port_in_use "$p"; do p=$((p + 1)); done
+  echo "$p"
+}
+SEARXNG_PORT="$(find_free_port "${SEARXNG_PORT:-8080}")"
+export SEARXNG_PORT
+SANDBOX_IMAGE="${SANDBOX_IMAGE:-general-agent-sandbox:latest}"
+export SANDBOX_IMAGE
+info "SearXNG will be published on host port ${SEARXNG_PORT}."
+
+# --- 5. Build images ---------------------------------------------------------
+info "Building the sandbox image (${SANDBOX_IMAGE})…"
+docker build -q -f docker/sandbox.Dockerfile -t "${SANDBOX_IMAGE}" . >/dev/null
+info "Building the agent image…"
+docker compose build agent
+
+# --- 6. Start SearXNG (background) -------------------------------------------
+info "Starting SearXNG…"
+docker compose up -d searxng
+
+# --- 7. Run the agent CLI (foreground, interactive) --------------------------
+info "Launching the agent. (Ctrl-C to stop.)\n"
+docker compose run --rm agent "$@"

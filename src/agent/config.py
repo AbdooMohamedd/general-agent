@@ -10,7 +10,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ModelProvider = Literal["groq", "openrouter", "openai", "deepseek", "ollama"]
@@ -57,6 +57,14 @@ class Settings(BaseSettings):
     http_tool_allowlist: str = ""  # comma-separated hosts; empty = allow all public
     workspace_dir: str = "./workspace"
     log_level: str = "INFO"
+
+    @field_validator("fallback_provider", "fallback_model", mode="before")
+    @classmethod
+    def _blank_to_none(cls, value):
+        """Treat empty env values (e.g. ``FALLBACK_PROVIDER=``) as unset."""
+        if isinstance(value, str) and value.strip() == "":
+            return None
+        return value
 
     # ---- Derived helpers ----
     def api_key_for(self, provider: ModelProvider) -> str | None:
