@@ -16,9 +16,11 @@ WORKDIR /app
 # mounted docker socket — we do NOT run a daemon in here).
 COPY --from=docker:cli /usr/local/bin/docker /usr/local/bin/docker
 
-# 1) Install dependencies using only the project metadata + a stub package.
-#    This layer is cached until pyproject.toml changes.
-COPY pyproject.toml README.md ./
+# 1) Install dependencies using only pyproject + a stub package + a placeholder
+#    README. Editing the real README must NOT bust this heavy layer, so we do
+#    not copy it here. Cached until pyproject.toml changes.
+COPY pyproject.toml ./
+RUN echo "placeholder" > README.md
 COPY src/agent/__init__.py ./src/agent/__init__.py
 RUN pip install .
 
@@ -26,9 +28,10 @@ RUN pip install .
 #    Cached until the line above changes.
 RUN python -m playwright install --with-deps chromium
 
-# 3) Copy the real application code last (cheap, frequently-changing layer).
+# 3) Copy the real application code + README last (cheap, frequent-change layers).
 #    PYTHONPATH=/app/src makes this source authoritative over the stub install.
 COPY src ./src
+COPY README.md ./README.md
 RUN mkdir -p /app/workspace
 
 ENTRYPOINT ["python", "-m", "agent.main"]

@@ -210,3 +210,48 @@ code-change rebuild dropped from ~8 min to **1.5 s**. (2) **Empty `.env` values*
 `Literal` field and crashed startup. Added a `field_validator(mode="before")` that maps blank
 strings to `None`, with a regression test. After the fix the default `.env` runs cleanly.
 **Updates to plan:** none.
+
+## Phase 11 — Finalize  (pending commit)
+**Done:** Comprehensive README (quick start, architecture, `.env` configuration, provider &
+sandbox switching, tool table, skills, **extending**, dev/testing, troubleshooting). Improved
+the tool registry to **auto-discover** every module in `agent/tools/` (removed the hardcoded
+`_BUILTIN_MODULES` list) so adding a tool is genuinely drop-in — one new file, no other edits.
+Rebuilt the packaged agent image so its baked code matches the source.
+**Tests:** strengthened the registry integration test to assert **all nine** tools are
+auto-discovered. Ran the **entire suite including every live smoke test together** (SearXNG +
+Crawl4AI + local sandbox, on one Docker network with the socket): **75 passed**. Non-smoke
+suite: **70 passed**.
+**Issues & fixes:** Editing `README.md` busted the dependency/Chromium cache layer (README was
+`COPY`'d there because `pyproject` references it), forcing a full rebuild. Fixed the Dockerfile
+to install deps with a *placeholder* README and copy the real one in the late cheap layer — now
+doc edits never trigger a heavy rebuild.
+**Updates to plan:** none.
+
+---
+
+# Validation Summary
+
+| Area | How it was validated | Result |
+|---|---|---|
+| Config & ports | unit tests | ✅ |
+| Model factory (5 providers) | unit tests (patched loader) | ✅ |
+| Offline tools (datetime/calc/http/weather/docs) | unit tests | ✅ |
+| Web search | **live** SearXNG query | ✅ |
+| Web scrape | **live** headless Crawl4AI of example.com | ✅ |
+| Code sandbox | **live** exec + error capture + network-isolation proof | ✅ |
+| Agent assembly | builds end-to-end; prompt has no hardcoded capability names | ✅ |
+| Skills | 4 well-formed `SKILL.md`, discovered; agent builds with them | ✅ |
+| CLI streaming | mock-agent stream loop + real entrypoint | ✅ |
+| One-command Docker | full compose wiring run end-to-end | ✅ |
+| Tool extensibility | auto-discovery test (drop-in) | ✅ |
+| **Full suite incl. all smoke** | one combined run | **75 passed** |
+
+**Not auto-validated (requires user-supplied credentials):**
+- A **live LLM run** (needs a model API key, e.g. `GROQ_API_KEY`). All wiring up to the model
+  call is validated; the agent reaches a clean config-error when no key is set.
+- **Daytona/Beam** sandboxes (need an account/token) — validated at the import + key-gating
+  level; the default local Docker sandbox is fully validated.
+
+## Running it live (manual step)
+1. `cp .env.example .env` and set `GROQ_API_KEY` (free, no card: https://console.groq.com/).
+2. `./run.sh "your task"` — builds the stack, streams the agent's work, prints the final answer.

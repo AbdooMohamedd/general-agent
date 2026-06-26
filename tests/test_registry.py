@@ -38,7 +38,19 @@ def test_build_tools_skips_unexpected_errors():
     assert build_tools(S, [boom, ok]) == ["ok"]
 
 
-def test_get_tools_includes_offline_tools():
-    # Integration: importing the package registers the offline tools.
+def test_get_tools_autodiscovers_all_modules():
+    # Integration: tools are auto-discovered from the package (no hardcoded list),
+    # so every tool module's factory should contribute without manual wiring.
     names = {t.name for t in get_tools(S)}
-    assert {"current_datetime", "calculate", "http_request", "get_weather"} <= names
+    expected = {
+        "current_datetime",
+        "calculate",
+        "http_request",
+        "get_weather",
+        "parse_document",
+        "web_search",
+        "read_url",
+        "run_python",
+        "run_shell",
+    }
+    assert expected <= names, f"missing auto-discovered tools: {expected - names}"

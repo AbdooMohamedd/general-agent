@@ -45,30 +45,30 @@ def registered_factories() -> list[ToolFactory]:
     return list(_FACTORIES)
 
 
-# Modules to import so their factories self-register. Heavy/optional deps are
-# imported lazily *inside* each factory, so importing the module stays cheap and
-# a missing dependency only disables that one tool.
-_BUILTIN_MODULES = [
-    "agent.tools.datetime_tool",
-    "agent.tools.calculator",
-    "agent.tools.http_request",
-    "agent.tools.weather",
-    "agent.tools.document_parser",
-    "agent.tools.web_search",
-    "agent.tools.web_scrape",
-    "agent.tools.code_sandbox",
-]
+# Modules that are not tool definitions and should not be auto-imported.
+_NON_TOOL_MODULES = {"registry", "__init__"}
 
 
 def load_builtin_tools() -> None:
-    """Import all built-in tool modules so they register (idempotent)."""
-    import importlib
+    """Auto-discover and import every tool module in this package.
 
-    for mod in _BUILTIN_MODULES:
+    Dropping a new ``agent/tools/<name>.py`` that calls ``@register_tool`` is all
+    it takes to add a tool — there is no list to edit here. Heavy/optional deps
+    are imported lazily inside each factory, so importing a module stays cheap
+    and a broken/optional module only disables itself.
+    """
+    import importlib
+    import pkgutil
+
+    package = importlib.import_module(__package__)  # agent.tools
+    for mod_info in pkgutil.iter_modules(package.__path__):
+        if mod_info.name in _NON_TOOL_MODULES:
+            continue
+        full_name = f"{__package__}.{mod_info.name}"
         try:
-            importlib.import_module(mod)
+            importlib.import_module(full_name)
         except Exception as exc:  # pragma: no cover - defensive
-            logger.warning("could not import tool module %s: %s", mod, exc)
+            logger.warning("could not import tool module %s: %s", full_name, exc)
 
 
 def build_tools(settings: "Settings", factories: list[ToolFactory]) -> list["BaseTool"]:
