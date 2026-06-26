@@ -1,0 +1,61 @@
+# Technical Report — Free & Open-Source General AI Agent
+
+## 1. Project Summary
+
+We are building a **terminal-only, general-purpose AI agent** entirely from free and
+open-source components. It can plan, search the web, read pages, do math, call APIs,
+fetch weather, parse documents, and write & run code in an isolated sandbox — then
+report a final answer. It is designed so anyone can run it with **one command**.
+
+The agent is built on the LangChain **`deepagents`** harness (planning + virtual
+filesystem + subagents), uses free model providers (**Groq** by default, plus
+OpenRouter / OpenAI / DeepSeek / Ollama), and self-hosted tools (SearXNG for search,
+Crawl4AI for headless scraping, a local Docker sandbox for code execution).
+
+## 2. Goal
+
+- **Free & open-source** end to end; default path needs only one free model key.
+- **Terminal-only** — no UI. Stream the agent's work live, then print the final answer.
+- **One command** to install deps, bring up services (Docker), and start using it.
+- **Strict isolation / extensibility:** system prompt in its own file; every tool in
+  its own file behind a registry; pluggable model & sandbox backends. Adding a tool or
+  swapping a provider must not touch unrelated code.
+- **Tested at every phase**, with a git commit per phase and this running report.
+
+## 3. Build Plan (phases)
+
+| Phase | Deliverable |
+|---|---|
+| 0 | Scaffold repo, tooling, skeletons |
+| 1 | Config (`pydantic-settings`) + adaptive ports |
+| 2 | Model provider factory (5 providers, default Groq) |
+| 3 | Tool registry + offline tools (datetime, calculator, http, weather, doc parser) |
+| 4 | Web search (SearXNG) |
+| 5 | Web scrape (Crawl4AI, headless) |
+| 6 | Code sandbox (local Docker default; Daytona / Beam optional) |
+| 7 | System prompt + agent builder |
+| 8 | Skills (`SKILL.md` pack) |
+| 9 | CLI with live streaming |
+| 10 | Docker Compose + one-command `run.sh` + port probing |
+| 11 | Finalize: docs + full end-to-end validation |
+
+### Environment notes
+- Host has **no Python**; **Docker is available**. All tests therefore run inside
+  containers (`make test`), consistent with the Docker-first design.
+- Full LLM inference requires a model API key (e.g. `GROQ_API_KEY`), which is a manual
+  user step; everything else is validated automatically.
+
+---
+
+# Build Log
+
+> One entry is appended after each phase is implemented, tested, and committed.
+
+## Phase 0 — Scaffold  (pending commit)
+**Done:** Created `general-agent/` repo skeleton — `pyproject.toml` (deps + dev tools +
+pytest/ruff config), `.gitignore`, `README.md`, this report, and the full package tree
+(`src/agent/{tools,sandbox,prompts,skills}`, `tests/`, `docker/`).
+**Tests:** `pytest` collects cleanly (no tests yet → exit 5 / 0 collected).
+**Issues & fixes:** Host has no Python interpreter → decided to run the test suite inside
+a Docker `python:3.12-slim` base image with the source mounted (matches Docker-first design).
+**Updates to plan:** none.
