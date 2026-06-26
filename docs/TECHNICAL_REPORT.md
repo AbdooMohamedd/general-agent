@@ -112,3 +112,20 @@ readiness, and the tool returned real results → **4 passed**.
 **Issues & fixes:** none. SearXNG needs a few seconds to become ready; the smoke test pings
 first and skips cleanly if the service is unreachable.
 **Updates to plan:** none.
+
+## Phase 5 — Web scrape (Crawl4AI, headless)  (pending commit)
+**Done:** `tools/web_scrape.py` — `read_url` drives a **headless** Chromium via Crawl4AI
+(`BrowserConfig(headless=True)`) and returns clean markdown; `_run_async` safely runs the
+async crawl whether or not an event loop is active (worker thread when one is), and
+`_extract_markdown` normalizes the markdown field across Crawl4AI versions. Self-disables via
+`ToolUnavailable` if crawl4ai is missing. Authored `docker/agent.Dockerfile`: python:3.12-slim
++ `pip install .` + `playwright install --with-deps chromium` + Docker CLI (copied from
+`docker:cli`, for the local sandbox).
+**Tests:** built `general-agent:latest` (validates the **entire** dependency set resolves:
+deepagents, 5 providers, crawl4ai, daytona, markitdown, chromium). `test_web_scrape.py` (5
+unit incl. async-loop offload) + `smoke/test_crawl4ai_smoke.py` (live) → scraped example.com
+headlessly and got "Example Domain". Full suite in the image: **51 passed, 1 skipped**
+(SearXNG smoke skipped — not running this pass).
+**Issues & fixes:** Image build ~8.5 min (chromium + heavy deps) — acceptable, one-time. A
+harmless `pydub`/ffmpeg warning comes from `markitdown[all]` audio support.
+**Updates to plan:** none.
