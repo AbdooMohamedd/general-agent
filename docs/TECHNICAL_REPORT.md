@@ -129,3 +129,22 @@ headlessly and got "Example Domain". Full suite in the image: **51 passed, 1 ski
 **Issues & fixes:** Image build ~8.5 min (chromium + heavy deps) — acceptable, one-time. A
 harmless `pydub`/ffmpeg warning comes from `markitdown[all]` audio support.
 **Updates to plan:** none.
+
+## Phase 6 — Code sandbox (local Docker default; Daytona/Beam optional)  (pending commit)
+**Done:** `sandbox/base.py` (`SandboxBackend` ABC + `ExecResult` + `SandboxUnavailable`),
+`sandbox/local_docker.py` (default; throwaway container per call with `--network none`,
+`--read-only`, tmpfs, memory/cpu/pids caps, stdin-fed code so nothing touches the host, hard
+timeout + force-kill), `sandbox/daytona_backend.py` and `sandbox/beam_backend.py` (optional,
+key-gated). `sandbox/__init__.py: get_sandbox()` selects by `SANDBOX_BACKEND`.
+`tools/code_sandbox.py` exposes `run_python` + `run_shell`, always registered, graceful error
+if a backend can't init. `docker/sandbox.Dockerfile` — small non-root image with
+numpy/pandas/matplotlib/sympy/requests.
+**Tests:** unit (ExecResult formatting, selector error paths, key-gating) + **live** smoke from
+the agent image with the docker socket mounted: computed `6*7=42`, captured a `ValueError`, and
+confirmed **network isolation** (outbound socket → `NETWORK_BLOCKED`). Full suite: **60 passed,
+1 skipped**.
+**Issues & fixes:** Daytona/Beam can't be fully exercised without a key/account, so they are
+validated at the import + key-gating level only (raise `SandboxUnavailable` cleanly); the
+no-key local Docker path is fully validated and is the default. As decided in planning, this
+is why local Docker (not Daytona/Beam) is the default backend.
+**Updates to plan:** none.
