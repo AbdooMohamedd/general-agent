@@ -177,3 +177,17 @@ constructs **with the 4 skills loaded** — deepagents parses each `SKILL.md` at
 malformed skill would fail construction. **7 passed** (skills + builder).
 **Issues & fixes:** none.
 **Updates to plan:** none.
+
+## Phase 9 — CLI with live streaming  (pending commit)
+**Done:** `main.py` — terminal entrypoint. Reads the task from argv or an interactive prompt,
+builds the agent, and uses `agent.stream(..., stream_mode="updates")` to render work live with
+`rich`: plan/tool calls (`🔧 name args`), tool results (`→ name result`), assistant narration
+(`🤖 …`), then a panelled **Final Answer** (markdown). Handles missing key (exit 2), Ctrl-C
+(130), and agent errors (1) gracefully.
+**Tests:** `test_cli.py` (6) — `_truncate`, `_render_update` (final-answer capture, tool-call vs
+final distinction, tool messages), and the full streaming loop driven by a **mock agent** (no
+key needed) → returns 0 and prints the final answer; missing-key path → 2. Also ran the **real**
+`python -m agent.main "…"` entrypoint with no key: it built the agent and exited 2 with a clear
+config message (confirms end-to-end wiring; only live inference needs a key). **6 passed.**
+**Issues & fixes:** none.
+**Updates to plan:** none.
