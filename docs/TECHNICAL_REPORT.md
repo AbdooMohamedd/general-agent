@@ -164,3 +164,16 @@ a dummy key, empty-skills path → none. **4 passed**.
 agent escape `root_dir` via `..`/absolute paths → set `virtual_mode=True` to confine the
 agent's file tools to the workspace (guardrail).
 **Updates to plan:** none.
+
+## Phase 8 — Skills  (pending commit)
+**Done:** Authored four `SKILL.md` skill folders under `src/agent/skills/`:
+`deep-research`, `data-analysis`, `web-summarize`, `fact-check`. Each has valid frontmatter
+(`name` matching its folder + a trigger-rich `description`) and a step-by-step procedure with a
+quality bar. Procedures reference capabilities *generically* (search, read pages, run code) so
+they stay portable and don't hardcode tool function names.
+**Tests:** `test_skills.py` (3) validates all four are present, discovered by `_skill_paths()`,
+and well-formed (name==folder, description present, non-trivial body). `build_agent` now
+constructs **with the 4 skills loaded** — deepagents parses each `SKILL.md` at build time, so a
+malformed skill would fail construction. **7 passed** (skills + builder).
+**Issues & fixes:** none.
+**Updates to plan:** none.
