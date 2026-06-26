@@ -83,3 +83,20 @@ provider.
 right class + kwargs per provider, missing-key error, and fallback wiring → **8 passed**.
 **Issues & fixes:** none. (Lazy imports mean tests don't need the real provider SDKs.)
 **Updates to plan:** none.
+
+## Phase 3 — Tool registry + offline tools  (pending commit)
+**Done:** `tools/registry.py` — `@register_tool` factory pattern + `build_tools()` /
+`get_tools()` with graceful skip on `ToolUnavailable`; adding a tool is a one-file change.
+Five offline tools, each isolated in its own module: `datetime_tool` (real clock, IANA tz),
+`calculator` (numexpr fast path + sympy symbolic), `http_request` (generic REST with host
+allowlist + SSRF guard blocking localhost/private/metadata IPs), `weather` (Open-Meteo, no
+key), `document_parser` (MarkItDown → markdown; self-disables if dep missing). Heavy/optional
+imports are inside factories so module import stays cheap.
+**Tests:** 42 passed (registry, calculator, datetime, http allow/SSRF logic, doc parser on
+real txt/csv).
+**Issues & fixes:** Calculator returned wrong results for two inputs — (1) `solve(...)` yields
+a Python `list` (no `free_symbols`) → handle list/tuple results; (2) garbage text like
+"this is not math" was coerced to a boolean by **both** numexpr (`array(True)`) and sympy
+(Python `bool`) → reject boolean dtype in the numeric path and `bool`/`BooleanAtom` in the
+symbolic path, returning a clear error. All green after the fix.
+**Updates to plan:** none.
