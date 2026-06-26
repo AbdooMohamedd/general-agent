@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .config import Settings, get_settings
-from .models import build_model
+from .models import build_fallback_model, build_model
 from .tools.registry import get_tools
 
 _PKG_DIR = Path(__file__).resolve().parent
@@ -31,14 +31,24 @@ def _skill_paths() -> list[str]:
     return skills
 
 
-def build_agent(settings: Settings | None = None):
-    """Build and return the compiled deep agent (a LangGraph graph)."""
+def build_agent(settings: Settings | None = None, *, use_fallback: bool = False):
+    """Build and return the compiled deep agent (a LangGraph graph).
+
+    With ``use_fallback=True`` the agent is built on the configured fallback
+    provider/model instead of the primary (used by the CLI to retry when the
+    primary provider errors, e.g. rate limits).
+    """
     from deepagents import create_deep_agent
     from deepagents.backends.filesystem import FilesystemBackend
 
     settings = settings or get_settings()
 
-    model = build_model(settings)
+    if use_fallback:
+        model = build_fallback_model(settings)
+        if model is None:
+            raise RuntimeError("no fallback provider configured (set FALLBACK_PROVIDER)")
+    else:
+        model = build_model(settings)
     tools = get_tools(settings)
     # virtual_mode=True confines the agent's file tools to the workspace
     # (blocks absolute paths and '..' escapes) — a guardrail, not full isolation.

@@ -66,6 +66,13 @@ def _render_update(node: str, update: dict, final_holder: list[str]) -> None:
             console.print(f"  [green]→ {name}[/] [dim]{_truncate(str(content), 300)}[/]")
 
 
+def _stream(agent, inputs: dict, final_holder: list[str]) -> None:
+    """Stream one agent run, rendering updates and collecting the final answer."""
+    for chunk in agent.stream(inputs, stream_mode="updates"):
+        for node, update in chunk.items():
+            _render_update(node, update, final_holder)
+
+
 def run(task: str) -> int:
     from .builder import build_agent
     from .models import MissingApiKeyError
@@ -86,15 +93,28 @@ def run(task: str) -> int:
     final_holder: list[str] = []
     inputs = {"messages": [{"role": "user", "content": task}]}
     try:
-        for chunk in agent.stream(inputs, stream_mode="updates"):
-            for node, update in chunk.items():
-                _render_update(node, update, final_holder)
+        _stream(agent, inputs, final_holder)
     except KeyboardInterrupt:
         console.print("\n[red]Interrupted.[/]")
         return 130
     except Exception as exc:
-        console.print(f"\n[red]Agent error:[/] {exc}")
-        return 1
+        # Try the configured fallback provider once before giving up.
+        if settings.fallback_provider:
+            console.print(
+                f"\n[yellow]Primary model failed ({exc}). "
+                f"Retrying with fallback {settings.fallback_provider}:"
+                f"{settings.fallback_model or settings.model_name}…[/]\n"
+            )
+            try:
+                fb_agent = build_agent(settings, use_fallback=True)
+                final_holder.clear()
+                _stream(fb_agent, inputs, final_holder)
+            except Exception as exc2:
+                console.print(f"\n[red]Fallback also failed:[/] {exc2}")
+                return 1
+        else:
+            console.print(f"\n[red]Agent error:[/] {exc}")
+            return 1
 
     console.print()
     answer = final_holder[-1] if final_holder else "(no final answer produced)"

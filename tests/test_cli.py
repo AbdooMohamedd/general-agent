@@ -47,6 +47,44 @@ def test_run_streams_and_prints_final(monkeypatch):
     assert rc == 0
 
 
+def test_run_falls_back_on_primary_error(monkeypatch):
+    from agent.config import Settings
+
+    class FailingAgent:
+        def stream(self, inputs, stream_mode):
+            raise RuntimeError("rate limit")
+            yield  # pragma: no cover
+
+    class FallbackAgent:
+        def stream(self, inputs, stream_mode):
+            yield {"agent": {"messages": [FakeMsg("ai", "Fallback answered: 42")]}}
+
+    def fake_build(settings, use_fallback=False):
+        return FallbackAgent() if use_fallback else FailingAgent()
+
+    monkeypatch.setattr("agent.builder.build_agent", fake_build)
+    monkeypatch.setattr(
+        cli, "get_settings",
+        lambda: Settings(_env_file=None, groq_api_key="x",
+                         fallback_provider="openai", fallback_model="gpt-5.4-mini",
+                         openai_api_key="y"),
+    )
+    assert cli.run("do something") == 0
+
+
+def test_run_no_fallback_returns_error(monkeypatch):
+    from agent.config import Settings
+
+    class FailingAgent:
+        def stream(self, inputs, stream_mode):
+            raise RuntimeError("boom")
+            yield  # pragma: no cover
+
+    monkeypatch.setattr("agent.builder.build_agent", lambda settings, use_fallback=False: FailingAgent())
+    monkeypatch.setattr(cli, "get_settings", lambda: Settings(_env_file=None, groq_api_key="x"))
+    assert cli.run("do something") == 1
+
+
 def test_run_handles_missing_key(monkeypatch):
     from agent.models import MissingApiKeyError
 

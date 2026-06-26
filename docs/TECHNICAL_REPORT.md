@@ -252,6 +252,15 @@ doc edits never trigger a heavy rebuild.
 - **Daytona/Beam** sandboxes (need an account/token) — validated at the import + key-gating
   level; the default local Docker sandbox is fully validated.
 
+## Post-finalize enhancement — fallback model wiring
+The `FALLBACK_PROVIDER` / `FALLBACK_MODEL` settings existed but were **not wired** into the
+running agent (top-level `model.with_fallbacks(...)` breaks deepagents' tool-binding —
+confirmed: `create_deep_agent` errors on a `RunnableWithFallbacks`). Implemented real failover
+at the run level instead: `build_agent(..., use_fallback=True)` builds on the fallback
+provider, and `main.run()` retries the task once on it if the primary model errors. Added two
+CLI tests (failover succeeds; no-fallback returns error). Suite: **72 passed**. Note: the
+fallback provider needs its own API key set (e.g. `OPENAI_API_KEY` for `FALLBACK_PROVIDER=openai`).
+
 ## Running it live (manual step)
 1. `cp .env.example .env` and set `GROQ_API_KEY` (free, no card: https://console.groq.com/).
 2. `./run.sh "your task"` — builds the stack, streams the agent's work, prints the final answer.
