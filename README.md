@@ -23,20 +23,32 @@ Docker; the default path needs only **one free API key**.
 
 ```bash
 cp .env.example .env          # then put your key in, e.g. GROQ_API_KEY=gsk_...
-./run.sh "Research the biggest open-source LLM releases this month and summarize with sources."
+./run.sh                      # starts an interactive chat in your terminal
 ```
 
 `run.sh` checks Docker, picks a free host port for SearXNG, builds the images, starts the
-search service, and runs the agent attached to your terminal. Examples:
+search service, and drops you into an **interactive chat**. You start the system once and
+keep giving it tasks — it remembers the conversation:
+
+```text
+You › Find the official Python website and give me the URL.
+…agent searches and answers…
+You › Now summarize what that site is for.
+…agent answers, remembering the previous turn…
+You › exit
+```
+
+You can also pass a first task on the command line (it runs, then the chat continues):
 
 ```bash
 ./run.sh "Compute the 20th Fibonacci number and plot the sequence."
-./run.sh "What's the weather in Cairo and Tokyo right now?"
-./run.sh                      # no argument → type the task at the prompt
 ```
 
+Type `exit` / `quit` (or press Ctrl-D) to leave.
+
 > First run builds the agent image (downloads headless Chromium) — a few minutes, once.
-> Later runs are instant.
+> Later runs start instantly. **You don't re-run `run.sh` per task** — keep chatting in the
+> same session.
 
 ## How it works
 

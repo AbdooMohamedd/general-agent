@@ -48,3 +48,23 @@ def test_skill_paths_empty_when_no_skills(monkeypatch, tmp_path):
 
     monkeypatch.setattr(b, "SKILLS_DIR", tmp_path)  # empty dir
     assert _skill_paths() == []
+
+
+def test_provision_skills_copies_into_workspace(tmp_path):
+    from agent.builder import _provision_skills
+
+    settings = Settings(_env_file=None, workspace_dir=str(tmp_path))
+    sources = _provision_skills(settings)
+    assert sources == ["/skills"]
+    # the bundled skills are now under the workspace-backed location
+    copied = {p.name for p in (tmp_path / "skills").iterdir() if (p / "SKILL.md").is_file()}
+    assert {"deep-research", "data-analysis", "web-summarize", "fact-check"} <= copied
+
+
+def test_build_agent_provisions_skills(tmp_path):
+    settings = Settings(
+        _env_file=None, groq_api_key="dummy", workspace_dir=str(tmp_path)
+    )
+    build_agent(settings)
+    # build_agent should have mirrored the skills into the workspace
+    assert (tmp_path / "skills" / "deep-research" / "SKILL.md").is_file()

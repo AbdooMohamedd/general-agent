@@ -261,6 +261,27 @@ provider, and `main.run()` retries the task once on it if the primary model erro
 CLI tests (failover succeeds; no-fallback returns error). Suite: **72 passed**. Note: the
 fallback provider needs its own API key set (e.g. `OPENAI_API_KEY` for `FALLBACK_PROVIDER=openai`).
 
+## Post-finalize enhancement — interactive chat session
+Changed the CLI from one task per `run.sh` invocation to a **persistent interactive chat**:
+you launch once and keep giving tasks in the same terminal session. Implementation:
+`main.chat()` builds the agent **once** with an in-memory LangGraph checkpointer + a fixed
+`thread_id`, then loops on `console.input` (exit on `exit`/`quit`/Ctrl-D); a CLI arg, if given,
+is treated as the first task and the chat continues after. The streaming + fallback logic was
+factored into a shared `_answer()` used by both the loop and the one-shot `run()`. Skills are
+now provisioned correctly (see fix below).
+
+**Validated live** (real Groq `openai/gpt-oss-120b`, SearXNG up): a two-turn session —
+turn 1 *"find the official Python website"* → searched and answered `https://www.python.org`;
+turn 2 *"what was that URL, from memory, no tools"* → answered correctly **without** a tool
+call, proving cross-turn memory. Unit suite **77 passed** (+5: 3 chat-loop, 2 skill-provision).
+
+**Issue & fix (skills not loading):** the live run surfaced that skills never actually loaded —
+deepagents reads skills as **backend paths**, but we passed host-absolute paths, which the
+`virtual_mode=True` workspace backend rejected (`path_not_found`). The construction test had
+only checked the files existed, not that they loaded. Fixed by mirroring the bundled skills
+into `<workspace>/skills` at build time and passing the backend path `/skills`; added tests
+asserting provisioning. Skills now load with no errors.
+
 ## Running it live (manual step)
 1. `cp .env.example .env` and set `GROQ_API_KEY` (free, no card: https://console.groq.com/).
-2. `./run.sh "your task"` — builds the stack, streams the agent's work, prints the final answer.
+2. `./run.sh` — builds the stack and starts the interactive chat; type tasks, `exit` to leave.

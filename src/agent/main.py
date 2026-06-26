@@ -66,14 +66,54 @@ def _render_update(node: str, update: dict, final_holder: list[str]) -> None:
             console.print(f"  [green]→ {name}[/] [dim]{_truncate(str(content), 300)}[/]")
 
 
-def _stream(agent, inputs: dict, final_holder: list[str]) -> None:
+def _stream(agent, inputs: dict, final_holder: list[str], config: dict | None = None) -> None:
     """Stream one agent run, rendering updates and collecting the final answer."""
-    for chunk in agent.stream(inputs, stream_mode="updates"):
+    kwargs = {"stream_mode": "updates"}
+    if config is not None:
+        kwargs["config"] = config
+    for chunk in agent.stream(inputs, **kwargs):
         for node, update in chunk.items():
             _render_update(node, update, final_holder)
 
 
+def _answer(settings, agent, task: str, *, config: dict | None = None, checkpointer=None) -> int:
+    """Run one task on *agent*, with fallback retry, and print the answer."""
+    from .builder import build_agent
+
+    final_holder: list[str] = []
+    inputs = {"messages": [{"role": "user", "content": task}]}
+    try:
+        _stream(agent, inputs, final_holder, config)
+    except KeyboardInterrupt:
+        console.print("\n[red]Interrupted.[/]")
+        return 130
+    except Exception as exc:
+        # Try the configured fallback provider once before giving up.
+        if settings.fallback_provider:
+            console.print(
+                f"\n[yellow]Primary model failed ({exc}). "
+                f"Retrying with fallback {settings.fallback_provider}:"
+                f"{settings.fallback_model or settings.model_name}…[/]\n"
+            )
+            try:
+                fb_agent = build_agent(settings, use_fallback=True, checkpointer=checkpointer)
+                final_holder.clear()
+                _stream(fb_agent, inputs, final_holder, config)
+            except Exception as exc2:
+                console.print(f"\n[red]Fallback also failed:[/] {exc2}")
+                return 1
+        else:
+            console.print(f"\n[red]Agent error:[/] {exc}")
+            return 1
+
+    console.print()
+    answer = final_holder[-1] if final_holder else "(no final answer produced)"
+    console.print(Panel(Markdown(answer), title="Answer", border_style="green"))
+    return 0
+
+
 def run(task: str) -> int:
+    """Run a single task once (non-interactive)."""
     from .builder import build_agent
     from .models import MissingApiKeyError
 
@@ -89,45 +129,79 @@ def run(task: str) -> int:
         f"[dim]model: {settings.model_provider}:{settings.model_name} · "
         f"sandbox: {settings.sandbox_backend}[/]\n"
     )
+    return _answer(settings, agent, task)
 
-    final_holder: list[str] = []
-    inputs = {"messages": [{"role": "user", "content": task}]}
+
+def _make_checkpointer():
+    """In-memory checkpointer so the chat remembers earlier turns (best effort)."""
     try:
-        _stream(agent, inputs, final_holder)
-    except KeyboardInterrupt:
-        console.print("\n[red]Interrupted.[/]")
-        return 130
-    except Exception as exc:
-        # Try the configured fallback provider once before giving up.
-        if settings.fallback_provider:
-            console.print(
-                f"\n[yellow]Primary model failed ({exc}). "
-                f"Retrying with fallback {settings.fallback_provider}:"
-                f"{settings.fallback_model or settings.model_name}…[/]\n"
-            )
-            try:
-                fb_agent = build_agent(settings, use_fallback=True)
-                final_holder.clear()
-                _stream(fb_agent, inputs, final_holder)
-            except Exception as exc2:
-                console.print(f"\n[red]Fallback also failed:[/] {exc2}")
-                return 1
-        else:
-            console.print(f"\n[red]Agent error:[/] {exc}")
-            return 1
+        from langgraph.checkpoint.memory import InMemorySaver
 
-    console.print()
-    answer = final_holder[-1] if final_holder else "(no final answer produced)"
-    console.print(Panel(Markdown(answer), title="Final Answer", border_style="green"))
-    return 0
+        return InMemorySaver()
+    except Exception:  # pragma: no cover - older langgraph
+        try:
+            from langgraph.checkpoint.memory import MemorySaver
+
+            return MemorySaver()
+        except Exception:
+            return None
+
+
+EXIT_WORDS = {"exit", "quit", ":q", "q"}
+
+
+def chat(first_task: str | None = None) -> int:
+    """Interactive chat loop: build the agent once, then keep taking tasks."""
+    from .builder import build_agent
+    from .models import MissingApiKeyError
+
+    settings = get_settings()
+    checkpointer = _make_checkpointer()
+    try:
+        agent = build_agent(settings, checkpointer=checkpointer)
+    except MissingApiKeyError as exc:
+        console.print(f"[red]Configuration error:[/] {exc}")
+        return 2
+
+    config = {"configurable": {"thread_id": "cli-session"}}
+    console.print(
+        Panel(
+            "Interactive agent. Type a task and press Enter.\n"
+            "It remembers the conversation. Type 'exit' or 'quit' (or Ctrl-D) to leave.",
+            title="general-agent",
+            border_style="cyan",
+        )
+    )
+    console.print(
+        f"[dim]model: {settings.model_provider}:{settings.model_name} · "
+        f"sandbox: {settings.sandbox_backend}[/]\n"
+    )
+
+    pending = first_task
+    while True:
+        if pending:
+            task, pending = pending.strip(), None
+            console.print(f"[bold cyan]You ›[/] {task}")
+        else:
+            try:
+                task = console.input("[bold cyan]You ›[/] ").strip()
+            except (EOFError, KeyboardInterrupt):
+                console.print("\n[dim]Bye.[/]")
+                return 0
+        if not task:
+            continue
+        if task.lower() in EXIT_WORDS:
+            console.print("[dim]Bye.[/]")
+            return 0
+        _answer(settings, agent, task, config=config, checkpointer=checkpointer)
+        console.print()
 
 
 def main() -> None:
-    task = _read_task(sys.argv[1:])
-    if not task:
-        console.print("[red]No task provided.[/] Usage: python -m agent.main \"your task\"")
-        raise SystemExit(2)
-    raise SystemExit(run(task))
+    # A single launch starts an interactive session. Any CLI args are treated as
+    # the first task, after which the chat continues normally.
+    first = " ".join(sys.argv[1:]).strip() or None
+    raise SystemExit(chat(first_task=first))
 
 
 if __name__ == "__main__":
