@@ -148,3 +148,19 @@ validated at the import + key-gating level only (raise `SandboxUnavailable` clea
 no-key local Docker path is fully validated and is the default. As decided in planning, this
 is why local Docker (not Daytona/Beam) is the default backend.
 **Updates to plan:** none.
+
+## Phase 7 — System prompt + builder  (pending commit)
+**Done:** `prompts/system_prompt.md` — a focused, general-purpose prompt covering understand →
+plan → use-capabilities → verify → report, plus an explicit security/guardrails section. It
+tells the agent to *discover and use whatever tools/skills it has* and hardcodes **no** tool
+or skill names. `builder.py` — `build_agent()` wires model + tools + skills + workspace backend
++ prompt into `create_deep_agent` (deepagents resolved to 0.6.12; `model` accepts our
+`BaseChatModel` object, `skills` takes folder paths). `load_system_prompt()` / `_skill_paths()`
+are factored out for reuse/testing.
+**Tests:** `test_builder.py` (4) — prompt loads & is focused, prompt contains **no** hardcoded
+capability names (guards the "no hardcoded tools" requirement), agent compiles end-to-end with
+a dummy key, empty-skills path → none. **4 passed**.
+**Issues & fixes:** deepagents warned that `FilesystemBackend(virtual_mode=False)` lets the
+agent escape `root_dir` via `..`/absolute paths → set `virtual_mode=True` to confine the
+agent's file tools to the workspace (guardrail).
+**Updates to plan:** none.
