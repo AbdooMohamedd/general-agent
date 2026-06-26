@@ -48,6 +48,9 @@ where = ["src"]
 testpaths = ["tests"]
 asyncio_mode = "auto"
 addopts = "-q"
+markers = [
+    "smoke: live tests that need an external service/key (skipped if unavailable)",
+]
 
 [tool.ruff]
 line-length = 100

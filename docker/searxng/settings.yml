@@ -1,0 +1,22 @@
+# SearXNG configuration for general-agent.
+# Merges with SearXNG's built-in defaults; we only enable the JSON API (so the
+# agent can consume results) and set a secret key.
+use_default_settings: true
+
+server:
+  # Override via the SEARXNG_SECRET env var in production.
+  secret_key: "change-me-please-set-SEARXNG_SECRET"
+  limiter: false
+  image_proxy: false
+
+search:
+  # JSON is required for the agent's web_search tool.
+  formats:
+    - html
+    - json
+  safe_search: 0
+  autocomplete: ""
+
+engines:
+  - name: wikipedia
+    disabled: false

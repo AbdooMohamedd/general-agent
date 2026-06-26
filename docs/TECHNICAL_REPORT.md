@@ -100,3 +100,15 @@ a Python `list` (no `free_symbols`) → handle list/tuple results; (2) garbage t
 (Python `bool`) → reject boolean dtype in the numeric path and `bool`/`BooleanAtom` in the
 symbolic path, returning a clear error. All green after the fix.
 **Updates to plan:** none.
+
+## Phase 4 — Web search (SearXNG)  (pending commit)
+**Done:** `tools/web_search.py` calling a self-hosted SearXNG JSON API (`/search?format=json`)
+with a pure `_format_results()` helper (title/URL/snippet, truncation, top-N).
+`docker/searxng/settings.yml` enables the JSON format (`use_default_settings: true`) so the
+API is consumable. Registered `smoke` pytest marker.
+**Tests:** `test_web_search.py` (3 unit) + `smoke/test_searxng_smoke.py` (1 live). Validated
+**live**: started `searxng/searxng:latest` on a Docker network with our settings, waited for
+readiness, and the tool returned real results → **4 passed**.
+**Issues & fixes:** none. SearXNG needs a few seconds to become ready; the smoke test pings
+first and skips cleanly if the service is unreachable.
+**Updates to plan:** none.
