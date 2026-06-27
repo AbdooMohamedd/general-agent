@@ -23,8 +23,18 @@ Docker; the default path needs only **one free API key**.
 
 ```bash
 cp .env.example .env          # then put your key in, e.g. GROQ_API_KEY=gsk_...
-./run.sh                      # starts an interactive chat in your terminal
+./run.sh                      # macOS/Linux/Git-Bash: starts an interactive chat
 ```
+
+**On Windows PowerShell**, use the PowerShell launcher instead:
+```powershell
+Copy-Item .env.example .env   # then add your key
+./run.ps1                     # starts an interactive chat
+```
+
+> The image is built **only the first time** (a few minutes, once). Every later run
+> detects the existing image and starts immediately — no rebuild. Force a rebuild with
+> `./run.sh --build` (or `./run.ps1 -Build`) after changing dependencies.
 
 `run.sh` checks Docker, picks a free host port for SearXNG, builds the images, starts the
 search service, and drops you into an **interactive chat**. You start the system once and
@@ -47,8 +57,8 @@ You can also pass a first task on the command line (it runs, then the chat conti
 Type `exit` / `quit` (or press Ctrl-D) to leave.
 
 > First run builds the agent image (downloads headless Chromium) — a few minutes, once.
-> Later runs start instantly. **You don't re-run `run.sh` per task** — keep chatting in the
-> same session.
+> Later runs start instantly (the build is skipped). **You don't re-run the launcher per
+> task** — keep chatting in the same session.
 
 ## How it works
 
@@ -141,7 +151,12 @@ make down         # stop background services
 - **Port already in use** — `run.sh` auto-selects the next free host port for SearXNG.
 - **Sandbox errors** — ensure Docker is running; the agent needs the docker socket mounted
   (the compose file does this).
-- **First build is slow** — it downloads headless Chromium once; subsequent builds are cached.
+- **First build is slow** — it downloads headless Chromium once. Subsequent runs **skip the
+  build** and start immediately; use `--build` / `-Build` only to force a rebuild.
+- **Build fails with `parent snapshot … does not exist`** — Docker's build cache got into a
+  bad state. Run `docker builder prune -af` and (if it persists) restart Docker Desktop, then
+  `./run.sh --build`. Normal runs are unaffected since they reuse the existing image.
+- **PowerShell: `./run.sh` does nothing** — that's a bash script; on Windows use `./run.ps1`.
 
 ## License
 

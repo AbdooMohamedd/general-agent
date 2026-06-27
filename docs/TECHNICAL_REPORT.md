@@ -282,6 +282,26 @@ only checked the files existed, not that they loaded. Fixed by mirroring the bun
 into `<workspace>/skills` at build time and passing the backend path `/skills`; added tests
 asserting provisioning. Skills now load with no errors.
 
+## Post-finalize enhancement — Windows launcher + build-only-when-needed
+A user on Windows PowerShell hit two pain points: `./run.sh` doesn't execute (it's a bash
+script), and every launch rebuilt the image (~minutes), once even corrupting the BuildKit
+cache (`parent snapshot … does not exist` on export).
+
+Fixes:
+- **`run.ps1`** — a native PowerShell launcher mirroring `run.sh` (Docker check, `.env` seed,
+  free-port pick via `TcpListener`, start SearXNG, run the chat). Avoids the PowerShell 5.1
+  pitfall where `$ErrorActionPreference='Stop'` turns a native command's stderr (Docker's
+  `DOCKER_INSECURE_NO_IPTABLES_RAW` warning) into a fatal error — it checks `$LASTEXITCODE`
+  instead. This had caused a false "Docker is not running".
+- **Build only when needed** — both launchers now skip the build entirely if the
+  `general-agent` / sandbox images already exist; first run builds once (~minutes), every later
+  run starts immediately. `--build` / `-Build` forces a rebuild. This also sidesteps the cache
+  corruption, since normal runs no longer rebuild.
+
+**Validated:** `run.ps1` parses cleanly; live PowerShell run printed "Using existing images"
+(build skipped) and launched the agent with no false Docker error.
+
 ## Running it live (manual step)
 1. `cp .env.example .env` and set `GROQ_API_KEY` (free, no card: https://console.groq.com/).
-2. `./run.sh` — builds the stack and starts the interactive chat; type tasks, `exit` to leave.
+2. `./run.sh` (macOS/Linux/Git-Bash) or `./run.ps1` (Windows) — first run builds once, then the
+   interactive chat starts; later runs skip the build. Type tasks; `exit` to leave.

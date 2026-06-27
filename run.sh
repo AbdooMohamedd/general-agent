@@ -12,6 +12,15 @@ info()  { printf '\033[0;36m%s\033[0m\n' "$*"; }
 warn()  { printf '\033[0;33m%s\033[0m\n' "$*"; }
 error() { printf '\033[0;31m%s\033[0m\n' "$*" >&2; }
 
+# `--build` (or `--rebuild`) forces an image rebuild; otherwise we build only
+# when an image is missing, so normal runs start instantly.
+FORCE_BUILD=false
+if [ "${1:-}" = "--build" ] || [ "${1:-}" = "--rebuild" ]; then
+  FORCE_BUILD=true
+  shift
+fi
+image_exists() { docker image inspect "$1" >/dev/null 2>&1; }
+
 # --- 1. Docker present? ------------------------------------------------------
 if ! docker info >/dev/null 2>&1; then
   error "Docker is not running. Start Docker and try again."
@@ -50,11 +59,14 @@ SANDBOX_IMAGE="${SANDBOX_IMAGE:-general-agent-sandbox:latest}"
 export SANDBOX_IMAGE
 info "SearXNG will be published on host port ${SEARXNG_PORT}."
 
-# --- 5. Build images ---------------------------------------------------------
-info "Building the sandbox image (${SANDBOX_IMAGE})…"
-docker build -q -f docker/sandbox.Dockerfile -t "${SANDBOX_IMAGE}" . >/dev/null
-info "Building the agent image…"
-docker compose build agent
+# --- 5. Build images only when needed ----------------------------------------
+if $FORCE_BUILD || ! image_exists "${SANDBOX_IMAGE}" || ! image_exists "general-agent:latest"; then
+  info "Building images (first time or --build) — this can take several minutes once…"
+  docker build -q -f docker/sandbox.Dockerfile -t "${SANDBOX_IMAGE}" . >/dev/null
+  docker compose build agent
+else
+  info "Using existing images (run './run.sh --build' to rebuild)."
+fi
 
 # --- 6. Start SearXNG (background) -------------------------------------------
 info "Starting SearXNG…"
