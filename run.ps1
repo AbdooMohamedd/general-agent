@@ -88,5 +88,7 @@ docker compose up -d searxng | Out-Null
 
 # --- 7. Run the agent CLI (foreground, interactive) --------------------------
 Info "Launching the agent. (Type 'exit' to quit.)`n"
-if ($TaskArgs) { docker compose run --rm agent @TaskArgs }
-else { docker compose run --rm agent }
+# --no-deps: SearXNG is already up (step 6); avoids docker printing container
+# status to stderr (which PowerShell would surface as a red NativeCommandError).
+if ($TaskArgs) { docker compose run --rm --no-deps agent @TaskArgs }
+else { docker compose run --rm --no-deps agent }

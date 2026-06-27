@@ -83,5 +83,7 @@ info "Starting SearXNG…"
 docker compose up -d searxng
 
 # --- 7. Run the agent CLI (foreground, interactive) --------------------------
+# --no-deps: SearXNG is already up (step 6), so don't let `run` restart it
+# (which would print container status to stderr).
 info "Launching the agent. (Ctrl-C to stop.)\n"
-docker compose run --rm agent "$@"
+docker compose run --rm --no-deps agent "$@"
