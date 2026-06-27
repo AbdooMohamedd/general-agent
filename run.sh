@@ -57,7 +57,17 @@ SEARXNG_PORT="$(find_free_port "${SEARXNG_PORT:-8080}")"
 export SEARXNG_PORT
 SANDBOX_IMAGE="${SANDBOX_IMAGE:-general-agent-sandbox:latest}"
 export SANDBOX_IMAGE
+
+# Host path of the workspace, so the sandbox can persist generated files to it.
+mkdir -p workspace
+if command -v cygpath >/dev/null 2>&1; then
+  HOST_WORKSPACE_DIR="$(cygpath -w "$(pwd)/workspace")"   # Windows path for Docker Desktop
+else
+  HOST_WORKSPACE_DIR="$(pwd)/workspace"
+fi
+export HOST_WORKSPACE_DIR
 info "SearXNG will be published on host port ${SEARXNG_PORT}."
+info "Files the agent saves will appear in ./workspace"
 
 # --- 5. Build images only when needed ----------------------------------------
 if $FORCE_BUILD || ! image_exists "${SANDBOX_IMAGE}" || ! image_exists "general-agent:latest"; then

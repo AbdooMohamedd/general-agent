@@ -301,6 +301,24 @@ Fixes:
 **Validated:** `run.ps1` parses cleanly; live PowerShell run printed "Using existing images"
 (build skipped) and launched the agent with no false Docker error.
 
+## Post-finalize enhancement — persist generated files to the host
+A user asked how to get files the agent creates onto their machine (a generated PDF was
+written to `/tmp` inside the ephemeral sandbox and lost). Two surfaces clarified/fixed:
+- The agent's **built-in file tools** already persisted to `./workspace` (bind-mounted) — just
+  not obvious.
+- The **code sandbox** had no host mount, so code-generated files (PDFs, charts) were
+  discarded. Fixed by bind-mounting the host workspace into the sandbox at `/workspace`
+  (its working directory), writable even with the read-only root, while keeping
+  `--network none`. Wired a `HOST_WORKSPACE_DIR` (absolute host path) through
+  `docker-compose.yml` + `run.sh`/`run.ps1`; `local_docker` adds `-v $HOST_WORKSPACE_DIR:/workspace`.
+  The `run_python` tool description now tells the model that files saved to the working
+  directory persist (appended at runtime, not hardcoded).
+
+**Validated:** unit tests assert the mount/workdir are added only when configured and that
+network isolation is preserved (**79 passed**). Live end-to-end: the real sandbox wrote
+`report.txt` and it appeared on the host at `workspace/report.txt` with correct contents.
+Also confirmed Docker Desktop accepts the Windows host path for the bind mount.
+
 ## Running it live (manual step)
 1. `cp .env.example .env` and set `GROQ_API_KEY` (free, no card: https://console.groq.com/).
 2. `./run.sh` (macOS/Linux/Git-Bash) or `./run.ps1` (Windows) — first run builds once, then the

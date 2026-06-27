@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     sandbox_timeout_seconds: int = 60
     sandbox_memory: str = "512m"
     sandbox_cpus: str = "1.0"
+    # Absolute HOST path of the workspace, bind-mounted into the local sandbox so
+    # files the agent's code generates (PDFs, charts, …) persist on the machine.
+    # Set by run.sh / run.ps1. Empty = sandbox stays fully ephemeral (no host fs).
+    host_workspace_dir: str | None = None
     daytona_api_key: str | None = None
     daytona_api_url: str = "https://app.daytona.io/api"
     beam_token: str | None = None

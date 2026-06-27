@@ -35,6 +35,15 @@ def _execute(settings: Settings, *, code: str | None = None, shell: str | None =
 def make_code_sandbox_tools(settings: Settings):
     """Factory returning the run_python (and run_shell) sandbox tools."""
 
+    if settings.host_workspace_dir:
+        persist_note = (
+            " Files you save to the current working directory (e.g. "
+            "open('report.pdf','wb')) are kept on the user's machine — write "
+            "outputs there, not to /tmp."
+        )
+    else:
+        persist_note = " The filesystem is ephemeral; anything written is discarded after the run."
+
     @tool
     def run_python(code: str) -> str:
         """Execute Python code in a secure, isolated sandbox and return output.
@@ -52,5 +61,10 @@ def make_code_sandbox_tools(settings: Settings):
         Useful for quick file/data operations. No network; reset every call.
         """
         return _execute(settings, shell=command)
+
+    # Tell the model whether generated files persist, without hardcoding this
+    # into the static docstring (it depends on runtime configuration).
+    run_python.description += persist_note
+    run_shell.description += persist_note
 
     return [run_python, run_shell]

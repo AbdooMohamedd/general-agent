@@ -62,7 +62,13 @@ $port = $start
 while (-not (Test-PortFree $port)) { $port++ }
 $env:SEARXNG_PORT = "$port"
 if (-not $env:SANDBOX_IMAGE) { $env:SANDBOX_IMAGE = 'general-agent-sandbox:latest' }
+
+# Host path of the workspace, so the sandbox can persist generated files to it.
+$workspace = Join-Path $PSScriptRoot 'workspace'
+New-Item -ItemType Directory -Force -Path $workspace | Out-Null
+$env:HOST_WORKSPACE_DIR = $workspace
 Info "SearXNG will be published on host port $port."
+Info "Files the agent saves will appear in .\workspace"
 
 # --- 5. Build images only when needed ----------------------------------------
 $needBuild = $Build -or (-not (Image-Exists $env:SANDBOX_IMAGE)) -or (-not (Image-Exists 'general-agent:latest'))

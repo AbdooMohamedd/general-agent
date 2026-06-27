@@ -22,6 +22,9 @@ services:
       # Always talk to SearXNG over the compose network, regardless of host port.
       SEARXNG_URL: "http://searxng:8080"
       SANDBOX_IMAGE: "${SANDBOX_IMAGE:-general-agent-sandbox:latest}"
+      # Host path of ./workspace, so the local sandbox can bind-mount it and
+      # files the agent's code generates land on the user's machine.
+      HOST_WORKSPACE_DIR: "${HOST_WORKSPACE_DIR:-}"
     volumes:
       # Persist the agent's workspace (notes, files it writes).
       - ./workspace:/app/workspace

@@ -60,6 +60,18 @@ Type `exit` / `quit` (or press Ctrl-D) to leave.
 > Later runs start instantly (the build is skipped). **You don't re-run the launcher per
 > task** — keep chatting in the same session.
 
+## Where the agent's files go
+
+Anything the agent saves lands in **`general-agent/workspace/`** on your machine:
+
+- Files it writes with its built-in file tools (notes, markdown, data) persist there.
+- Files its **code** generates (PDFs, charts, CSVs) also persist there — the launcher
+  bind-mounts `./workspace` into the sandbox as its working directory. Tell the agent to
+  "save the file" and look in `./workspace/`.
+
+The sandbox still has **no network access**; only this one folder is shared, so generated
+files come out while the rest stays isolated.
+
 ## How it works
 
 ```

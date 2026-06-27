@@ -26,6 +26,8 @@ class LocalDockerSandbox(SandboxBackend):
         self.timeout = settings.sandbox_timeout_seconds
         self.memory = settings.sandbox_memory
         self.cpus = settings.sandbox_cpus
+        # Host workspace bind-mounted at /workspace so generated files persist.
+        self.host_workspace_dir = settings.host_workspace_dir or None
         self._ensure_docker()
 
     def _ensure_docker(self) -> None:
@@ -42,7 +44,7 @@ class LocalDockerSandbox(SandboxBackend):
             raise SandboxUnavailable(f"Docker daemon not reachable: {proc.stderr.strip()}")
 
     def _base_cmd(self, name: str) -> list[str]:
-        return [
+        cmd = [
             "docker", "run", "--rm", "-i",
             "--name", name,
             "--network", "none",
@@ -51,8 +53,13 @@ class LocalDockerSandbox(SandboxBackend):
             "--pids-limit", "256",
             "--read-only",
             "--tmpfs", "/tmp:rw,size=64m",
-            self.image,
         ]
+        if self.host_workspace_dir:
+            # Writable workspace that maps to the user's machine; root fs stays
+            # read-only. Code that saves files to the working dir persists them.
+            cmd += ["-v", f"{self.host_workspace_dir}:/workspace", "--workdir", "/workspace"]
+        cmd.append(self.image)
+        return cmd
 
     def _run(self, argv_suffix: list[str], stdin: str) -> ExecResult:
         name = f"ga-sbx-{uuid.uuid4().hex[:12]}"
